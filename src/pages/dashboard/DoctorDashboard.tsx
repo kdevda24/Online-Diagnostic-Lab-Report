@@ -1,29 +1,61 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import { Users, FileText, Calendar, TrendingUp } from 'lucide-react';
 
 function DoctorDashboard() {
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const { reports, patients, appointments } = useData();
 
-  // Filter data for reports ordered by this doctor
-  const doctorReports = reports.filter(report => report.orderedBy === user?.id);
-  const recentReports = doctorReports
-    .filter(report => report.status === 'completed')
-    .sort((a, b) => new Date(b.completedDate || '').getTime() - new Date(a.completedDate || '').getTime())
-    .slice(0, 5);
-
-  const pendingReports = doctorReports.filter(report => report.status === 'pending' || report.status === 'in_progress');
-  const abnormalResults = doctorReports.filter(report => report.results?.status === 'abnormal' || report.results?.status === 'critical');
+  // Robust Loading Guard
+  if (isAuthLoading) {
+    return (
+        <div className="min-h-full flex items-center justify-center bg-gray-50 p-6">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <p className="ml-3 text-lg text-gray-600">Loading Doctor View...</p>
+        </div>
+    );
+  }
   
-  const todayAppointments = appointments.filter(appointment => {
-    const appointmentDate = new Date(appointment.date);
-    const today = new Date();
-    return appointmentDate.toDateString() === today.toDateString();
-  });
+  if (!user) return null;
+
+  // --- Data Processing ---
+
+  const doctorReports = useMemo(() => {
+    // CRITICAL: Defensive data check
+    if (!reports || reports.length === 0) return [];
+    return reports.filter(report => report.orderedBy === user.id);
+  }, [reports, user.id]);
+
+
+  const recentReports = useMemo(() => {
+    return doctorReports
+      .filter(report => report.status === 'completed')
+      .sort((a, b) => new Date(b.completedDate || '').getTime() - new Date(a.completedDate || '').getTime())
+      .slice(0, 5);
+  }, [doctorReports]);
+
+  const pendingReports = useMemo(() => {
+      return doctorReports.filter(report => report.status === 'pending' || report.status === 'in_progress');
+  }, [doctorReports]);
+
+  const abnormalResults = useMemo(() => {
+    // Relying on resultsStatus added to LabReport in DataContext
+    return doctorReports.filter(report => report.resultsStatus === 'abnormal' || report.resultsStatus === 'critical');
+  }, [doctorReports]);
+  
+  const todayAppointments = useMemo(() => {
+    if (!appointments || appointments.length === 0) return [];
+    return appointments.filter(appointment => {
+        const appointmentDate = new Date(appointment.date);
+        const today = new Date();
+        return appointmentDate.toDateString() === today.toDateString();
+    });
+  }, [appointments]);
 
   const getPatientName = (patientId: string) => {
+    // Defensive check on patients array
+    if (!patients || patients.length === 0) return 'Unknown Patient';
     const patient = patients.find(p => p.id === patientId);
     return patient?.name || 'Unknown Patient';
   };
@@ -33,7 +65,7 @@ function DoctorDashboard() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Doctor Dashboard</h1>
         <p className="mt-1 text-sm text-gray-600">
-          Welcome back, {user?.name}. Here's an overview of your patients and reports.
+          Welcome back, {user.name}. Here's an overview of your patients and reports.
         </p>
       </div>
 
@@ -124,15 +156,15 @@ function DoctorDashboard() {
                       </p>
                     </div>
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      report.results?.status === 'normal' 
+                      report.resultsStatus === 'normal' 
                         ? 'bg-green-100 text-green-800'
-                        : report.results?.status === 'abnormal'
+                        : report.resultsStatus === 'abnormal'
                         ? 'bg-yellow-100 text-yellow-800'
-                        : report.results?.status === 'critical'
+                        : report.resultsStatus === 'critical'
                         ? 'bg-red-100 text-red-800'
                         : 'bg-gray-100 text-gray-800'
                     }`}>
-                      {report.results?.status || 'Pending'}
+                      {report.resultsStatus || 'Pending'}
                     </span>
                   </div>
                 ))}

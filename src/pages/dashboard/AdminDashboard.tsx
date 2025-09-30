@@ -1,40 +1,74 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import { Users, TestTube, FileText, TrendingUp, Calendar, Settings } from 'lucide-react';
 
 function AdminDashboard() {
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const { reports, patients, tests, appointments } = useData();
 
-  // Calculate statistics
-  const totalReports = reports.length;
-  const completedReports = reports.filter(report => report.status === 'completed').length;
-  const pendingReports = reports.filter(report => report.status === 'pending').length;
-  const inProgressReports = reports.filter(report => report.status === 'in_progress').length;
+  // Robust Loading Guard
+  if (isAuthLoading) {
+    return (
+        <div className="min-h-full flex items-center justify-center bg-gray-50 p-6">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <p className="ml-3 text-lg text-gray-600">Loading Admin View...</p>
+        </div>
+    );
+  }
+  
+  if (!user) return null;
 
-  const todayAppointments = appointments.filter(appointment => {
-    const appointmentDate = new Date(appointment.date);
-    const today = new Date();
-    return appointmentDate.toDateString() === today.toDateString();
-  });
+  // --- Data Processing (Defensive useMemo) ---
 
-  const activeTests = tests.filter(test => test.isActive).length;
-  const totalPatients = patients.length;
+  const reportData = useMemo(() => {
+    if (!reports || reports.length === 0) return { 
+        totalReports: 0, completedReports: 0, pendingReports: 0, inProgressReports: 0, recentReports: [] 
+    };
 
-  // Recent activity
-  const recentReports = reports
-    .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())
-    .slice(0, 5);
+    const totalReports = reports.length;
+    const completedReports = reports.filter(report => report.status === 'completed').length;
+    const pendingReports = reports.filter(report => report.status === 'pending').length;
+    const inProgressReports = reports.filter(report => report.status === 'in_progress').length;
+
+    const recentReports = reports
+      .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())
+      .slice(0, 5);
+
+    return { totalReports, completedReports, pendingReports, inProgressReports, recentReports };
+  }, [reports]);
+
+  const { totalReports, completedReports, pendingReports, inProgressReports, recentReports } = reportData;
+
+  const todayAppointments = useMemo(() => {
+    if (!appointments || appointments.length === 0) return [];
+    return appointments.filter(appointment => {
+      const appointmentDate = new Date(appointment.date);
+      const today = new Date();
+      return appointmentDate.toDateString() === today.toDateString();
+    });
+  }, [appointments]);
+
+  const activeTests = useMemo(() => {
+      if (!tests || tests.length === 0) return 0;
+      return tests.filter(test => test.isActive).length;
+  }, [tests]);
+  
+  const totalPatients = useMemo(() => {
+      if (!patients) return 0;
+      return patients.length;
+  }, [patients]);
+
 
   const getPatientName = (patientId: string) => {
     const patient = patients.find(p => p.id === patientId);
     return patient?.name || 'Unknown Patient';
   };
 
-  const getTestName = (testId: string) => {
-    const test = tests.find(t => t.id === testId);
-    return test?.name || 'Unknown Test';
+  const getTestName = (report: LabReport) => {
+    return report.results && report.results.length > 0 
+        ? report.results[0].testName 
+        : (report.testId ? `Test ID: ${report.testId}` : 'No Tests Assigned');
   };
 
   return (
@@ -42,7 +76,7 @@ function AdminDashboard() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Administrator Dashboard</h1>
         <p className="mt-1 text-sm text-gray-600">
-          Welcome back, {user?.name}. Here's an overview of your lab operations.
+          Welcome back, {user.name}. Here's an overview of your lab operations.
         </p>
       </div>
 
@@ -189,7 +223,7 @@ function AdminDashboard() {
                   <div key={report.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                     <div>
                       <p className="text-sm font-medium text-gray-900">
-                        {getTestName(report.testId)}
+                        {getTestName(report)}
                       </p>
                       <p className="text-xs text-gray-500">
                         Patient: {getPatientName(report.patientId)}

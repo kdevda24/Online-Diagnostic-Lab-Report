@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, ReactNode } from 'react';
+
+// --- Type Definitions (No Change) ---
 
 export interface Patient {
   id: string;
@@ -25,22 +27,24 @@ export interface Test {
   isActive: boolean;
 }
 
+export interface ReportResult {
+    testName: string;
+    unit: string;
+    value: string;
+    normalRange: string;
+    status: 'normal' | 'abnormal' | 'critical';
+    notes?: string;
+}
+
 export interface LabReport {
   id: string;
   patientId: string;
-  testId: string;
   orderedBy: string; // doctor id
   status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
   orderDate: string;
   completedDate?: string;
-  results?: {
-    value: string;
-    unit: string;
-    normalRange: string;
-    status: 'normal' | 'abnormal' | 'critical';
-    notes?: string;
-  };
-  technician?: string;
+  results?: ReportResult[]; // Changed to an array of ReportResult for multiple test results in one report
+  technician?: string; // technician id
   priority: 'normal' | 'urgent' | 'stat';
   attachments?: string[];
 }
@@ -81,10 +85,24 @@ export function useData() {
   return context;
 }
 
-// Mock data for demo purposes
+// --- Mock Data Setup ---
+
+// Note: IDs '1', '2', '3', '4' are reserved for mock users in AuthContext
 const mockPatients: Patient[] = [
   {
-    id: '1',
+    id: '1', // Matches 'patient@lab.com' user ID
+    name: 'John Patient',
+    email: 'patient@lab.com',
+    phone: '+1 (555) 000-1111',
+    dateOfBirth: '1990-01-01',
+    gender: 'male',
+    address: '101 Elm St, Anytown, CA 90210',
+    emergencyContact: '+1 (555) 999-0000',
+    createdAt: '2024-01-15T10:00:00Z',
+    updatedAt: '2024-01-15T10:00:00Z'
+  },
+  {
+    id: '5', 
     name: 'Alice Johnson',
     email: 'alice.johnson@email.com',
     phone: '+1 (555) 123-4567',
@@ -96,7 +114,7 @@ const mockPatients: Patient[] = [
     updatedAt: '2024-01-15T10:00:00Z'
   },
   {
-    id: '2',
+    id: '6',
     name: 'Bob Smith',
     email: 'bob.smith@email.com',
     phone: '+1 (555) 234-5678',
@@ -111,7 +129,7 @@ const mockPatients: Patient[] = [
 
 const mockTests: Test[] = [
   {
-    id: '1',
+    id: 'T1',
     name: 'Complete Blood Count (CBC)',
     category: 'Hematology',
     description: 'Measures different components of blood including red blood cells, white blood cells, and platelets.',
@@ -122,7 +140,7 @@ const mockTests: Test[] = [
     isActive: true
   },
   {
-    id: '2',
+    id: 'T2',
     name: 'Lipid Panel',
     category: 'Chemistry',
     description: 'Measures cholesterol levels and triglycerides to assess cardiovascular risk.',
@@ -133,44 +151,133 @@ const mockTests: Test[] = [
     isActive: true
   },
   {
-    id: '3',
-    name: 'Blood Glucose',
+    id: 'T3',
+    name: 'Blood Glucose (Fasting)',
     category: 'Chemistry',
     description: 'Measures blood sugar levels to screen for diabetes.',
-    normalRange: 'Fasting: 70-100 mg/dL, Random: <140 mg/dL',
+    normalRange: 'Fasting: 70-100 mg/dL',
     price: 25.00,
     duration: '15',
     preparationInstructions: 'Fast for 8 hours for fasting glucose test.',
+    isActive: true
+  },
+  {
+    id: 'T4',
+    name: 'Thyroid Function Test (TFT)',
+    category: 'Endocrinology',
+    description: 'Measures TSH, T3, and T4 hormones to assess thyroid function.',
+    normalRange: 'TSH: 0.5-5.0 mIU/L',
+    price: 85.00,
+    duration: '60',
+    preparationInstructions: 'Inform doctor of any medications.',
     isActive: true
   }
 ];
 
 const mockReports: LabReport[] = [
-  {
-    id: '1',
+  { // R1: John Patient - Normal CBC
+    id: 'R1',
     patientId: '1',
-    testId: '1',
-    orderedBy: '3',
+    orderedBy: '3', // Dr. Michael Smith
     status: 'completed',
-    orderDate: '2024-01-20T10:00:00Z',
-    completedDate: '2024-01-20T14:30:00Z',
-    results: {
-      value: 'RBC: 4.5 M/uL, WBC: 6.8 K/uL, Platelets: 280 K/uL',
-      unit: 'Various',
-      normalRange: 'RBC: 4.2-5.8 M/uL, WBC: 4.0-11.0 K/uL, Platelets: 150-400 K/uL',
-      status: 'normal',
-      notes: 'All values within normal limits.'
-    },
+    orderDate: '2024-09-20T10:00:00Z',
+    completedDate: '2024-09-21T14:30:00Z',
+    results: [
+      {
+        testName: 'Complete Blood Count (CBC)',
+        unit: 'K/uL',
+        value: '7.5',
+        normalRange: '4.0-11.0',
+        status: 'normal',
+        notes: 'White blood cell count is stable.'
+      }
+    ],
+    technician: '2', // Sarah Technician
+    priority: 'normal'
+  },
+  { // R2: Alice Johnson - Abnormal Lipid Panel
+    id: 'R2',
+    patientId: '5',
+    orderedBy: '3', // Dr. Michael Smith
+    status: 'completed',
+    orderDate: '2024-09-22T09:00:00Z',
+    completedDate: '2024-09-23T11:00:00Z',
+    results: [
+        {
+            testName: 'Total Cholesterol',
+            unit: 'mg/dL',
+            value: '225',
+            normalRange: '<200',
+            status: 'abnormal',
+            notes: 'High Total Cholesterol level noted.'
+        },
+        {
+            testName: 'LDL',
+            unit: 'mg/dL',
+            value: '140',
+            normalRange: '<100',
+            status: 'abnormal',
+            notes: 'LDL significantly elevated. Dietary review recommended.'
+        }
+    ],
+    technician: '2', // Sarah Technician
+    priority: 'urgent'
+  },
+  { // R3: Bob Smith - Critical TFT
+    id: 'R3',
+    patientId: '6',
+    orderedBy: '3', // Dr. Michael Smith
+    status: 'completed',
+    orderDate: '2024-09-25T11:00:00Z',
+    completedDate: '2024-09-25T17:00:00Z',
+    results: [
+        {
+            testName: 'Thyroid Stimulating Hormone (TSH)',
+            unit: 'mIU/L',
+            value: '0.02',
+            normalRange: '0.5-5.0',
+            status: 'critical',
+            notes: 'TSH level critically low, indicating hyperthyroidism. Contacting ordering physician STAT.'
+        }
+    ],
+    technician: '2',
+    priority: 'stat'
+  },
+  { // R4: John Patient - Pending Glucose
+    id: 'R4',
+    patientId: '1',
+    orderedBy: '3',
+    status: 'pending',
+    orderDate: '2024-09-27T15:00:00Z',
     technician: '2',
     priority: 'normal'
   },
-  {
-    id: '2',
-    patientId: '2',
-    testId: '2',
+  { // R5: Alice Johnson - In Progress CBC
+    id: 'R5',
+    patientId: '5',
     orderedBy: '3',
     status: 'in_progress',
-    orderDate: '2024-01-21T09:00:00Z',
+    orderDate: '2024-09-28T08:00:00Z',
+    technician: '2',
+    priority: 'urgent'
+  },
+  { // R6: Bob Smith - Completed Glucose
+    id: 'R6',
+    patientId: '6',
+    orderedBy: '3',
+    status: 'completed',
+    orderDate: '2024-09-20T12:00:00Z',
+    completedDate: '2024-09-20T13:00:00Z',
+    results: [
+        {
+            testName: 'Blood Glucose (Fasting)',
+            unit: 'mg/dL',
+            value: '92',
+            normalRange: '70-100',
+            status: 'normal',
+            notes: 'Fasting glucose is within the target range.'
+        }
+    ],
     technician: '2',
     priority: 'normal'
   }
@@ -178,14 +285,24 @@ const mockReports: LabReport[] = [
 
 const mockAppointments: Appointment[] = [
   {
-    id: '1',
+    id: 'A1',
     patientId: '1',
-    testIds: ['3'],
-    date: '2024-01-25',
+    testIds: ['T3'],
+    date: '2024-10-01',
     time: '10:00',
     status: 'scheduled',
     notes: 'Follow-up glucose test',
-    createdAt: '2024-01-20T15:00:00Z'
+    createdAt: '2024-09-27T15:00:00Z'
+  },
+  {
+    id: 'A2',
+    patientId: '5',
+    testIds: ['T1', 'T2'],
+    date: '2024-09-29', // Today
+    time: '14:30',
+    status: 'confirmed',
+    notes: 'Routine Annual Screening',
+    createdAt: '2024-09-25T15:00:00Z'
   }
 ];
 
